@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英単語 語源クイズアプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ポップアップのアニメーション設定 */
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.2s ease-out forwards;
+        }
+        /* 選択肢ボタンのホバー・タップ時のトランジション */
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-blue-600 text-white p-4 shadow-md sticky top-0 z-10">
+        <div class="max-w-2xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wider">語源マスター <span class="text-sm font-normal bg-blue-800 px-2 py-1 rounded-full ml-2">高校生レベル</span></h1>
+            <div id="progress-text" class="text-sm font-medium bg-blue-700 px-3 py-1 rounded-full">
+                0 / 56
+            </div>
+        </div>
+        <!-- プログレスバー -->
+        <div class="max-w-2xl mx-auto mt-3 bg-blue-800 rounded-full h-1.5 overflow-hidden">
+            <div id="progress-bar" class="bg-yellow-400 h-1.5 transition-all duration-300 w-0"></div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ（クイズエリア） -->
+    <main id="app-container" class="flex-grow flex flex-col items-center justify-start p-4 w-full max-w-2xl mx-auto mt-4">
+        
+        <!-- スタート画面 -->
+        <div id="start-screen" class="w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center mt-10">
+            <h2 class="text-2xl font-bold text-slate-800 mb-4">英単語 語源クイズ</h2>
+            <p class="text-slate-600 mb-8 leading-relaxed">
+                高校生レベルの重要英単語（56問）の語源を当てるクイズです。<br>
+                丸暗記ではなく、単語の「パーツ」の意味を理解して一生モノの語彙力を手に入れましょう！
+            </p>
+            <button onclick="startQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-10 rounded-full shadow-lg transition-transform hover:-translate-y-1 w-full sm:w-auto text-lg">
+                クイズをはじめる
+            </button>
+        </div>
+
+        <!-- クイズ画面 -->
+        <div id="quiz-screen" class="w-full hidden flex-col w-full">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-4">
+                <span id="question-number-badge" class="inline-block bg-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full mb-3 uppercase tracking-widest">
+                    Question 1
+                </span>
+                <h2 id="question-text" class="text-xl sm:text-2xl font-bold leading-snug mb-2">
+                    <!-- 質問文がここに入ります -->
+                </h2>
+                <div id="hint-text" class="text-sm text-slate-500 flex items-start mt-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                    <span class="mr-2">💡</span>
+                    <span><!-- ヒントがここに入ります --></span>
+                </div>
+            </div>
+
+            <!-- 選択肢 -->
+            <div id="options-container" class="flex flex-col gap-3">
+                <!-- 選択肢ボタンがJavaScriptで生成されます -->
+            </div>
+        </div>
+
+        <!-- 結果画面 -->
+        <div id="result-screen" class="w-full hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center mt-10">
+            <h2 class="text-3xl font-bold text-slate-800 mb-2">クイズ終了！</h2>
+            <p class="text-slate-500 mb-6">あなたのスコアは...</p>
+            
+            <div class="flex items-center justify-center mb-8">
+                <div class="relative w-40 h-40 flex items-center justify-center bg-blue-50 rounded-full border-8 border-blue-100">
+                    <div class="text-center">
+                        <span id="final-score" class="text-5xl font-black text-blue-600">0</span>
+                        <span class="text-xl text-slate-400 font-bold">/ 56</span>
+                    </div>
+                </div>
+            </div>
+
+            <p id="result-message" class="text-lg font-medium text-slate-700 mb-8">
+                <!-- 結果メッセージ -->
+            </p>
+
+            <button onclick="startQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-full shadow-lg transition-transform hover:-translate-y-1 w-full sm:w-auto text-lg">
+                もう一度挑戦する
+            </button>
+        </div>
+
+    </main>
+
+    <!-- ポップアップモーダル（解説） -->
+    <div id="explanation-modal" class="hidden fixed inset-0 bg-slate-900 bg-opacity-60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-pop-in">
+            <!-- モーダルヘッダー -->
+            <div id="modal-header" class="p-5 text-center border-b">
+                <h3 id="judgment-text" class="text-3xl font-black tracking-wider">⭕ 正解！</h3>
+            </div>
+            
+            <!-- モーダルボディ（スクロール可能） -->
+            <div class="p-6 overflow-y-auto flex-grow bg-slate-50">
+                <div class="mb-4">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">あなたの回答</h4>
+                    <p id="your-answer" class="text-slate-800 font-medium p-3 bg-white rounded-lg border border-slate-200">
+                        <!-- 選んだ選択肢 -->
+                    </p>
+                    <p id="your-rationale" class="text-sm text-slate-600 mt-2 ml-1">
+                        <!-- 選んだ選択肢の解説 -->
+                    </p>
+                </div>
+
+                <div id="correct-answer-container" class="mt-6 hidden">
+                    <h4 class="text-xs font-bold text-blue-500 uppercase tracking-widest mb-1">正解はこちら</h4>
+                    <p id="correct-answer" class="text-blue-900 font-bold p-3 bg-blue-100 rounded-lg border border-blue-200">
+                        <!-- 正解の選択肢 -->
+                    </p>
+                    <div class="mt-3 bg-blue-50 p-4 rounded-lg border border-blue-100">
+                        <span class="text-sm font-bold text-blue-800 block mb-1">📝 語源の解説:</span>
+                        <p id="correct-rationale" class="text-sm text-blue-900 leading-relaxed">
+                            <!-- 正解の解説 -->
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- モーダル下部ボタン -->
+            <div class="p-5 bg-white border-t">
+                <button id="next-btn" onclick="nextQuestion()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-md transition-transform active:scale-95 text-lg">
+                    次の問題へ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- クイズデータ＆ロジック -->
+    <script>
+        // クイズデータ（全56問圧縮版）
+        const quizData = [
+            { q: "単語「although（〜だけれども）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "all (完全に) ＋ though (〜だけれども)", r: "thoughをallで強調し、「完全に〜ではあるけれども」という意味から生まれました。", c: true }, { t: "al (〜へ) ＋ through (通って)", r: "through（通って）が語源ではありません。", c: false }, { t: "alt (高い) ＋ though (〜だけれども)", r: "alt（高い）はaltitudeなどの語源ですが、ここでは異なります。", c: false }, { t: "all (完全に) ＋ thought (考え)", r: "thought（考え）が合わさったものではありません。", c: false }], h: "though を強調する言葉が頭にくっついています。" },
+            { q: "単語「appearance（外見、出現）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ad- (〜へ) ＋ parare (準備する) ＋ -ance (名詞化)", r: "parareは「準備する」という意味で、prepareなどの語源です。", c: false }, { t: "ad- (〜へ) ＋ parere (現れる、見える) ＋ -ance (名詞化)", r: "人の前に「現れること」から、「出現」や目に見える「外見」という意味になりました。", c: true }, { t: "ab- (離れて) ＋ pellere (押す) ＋ -ance (名詞化)", r: "pellereは「押す」という意味で、propelなどの語源です。", c: false }, { t: "ad- (〜へ) ＋ pendere (吊るす) ＋ -ance (名詞化)", r: "pendereは「吊るす」という意味で、dependなどの語源です。", c: false }], h: "動詞「appear（現れる）」の名詞形です。" },
+            { q: "単語「attended（出席した）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ad- (〜へ) ＋ tenere (保つ)", r: "tenereは「保つ」という意味で、containなどの語源です。", c: false }, { t: "ad- (〜へ) ＋ tendere (伸ばす)", r: "対象の方へ「心を伸ばす（ピーンと張る）」というイメージから、「注意を向ける」「出席する」という意味になりました。", c: true }, { t: "ad- (〜へ) ＋ tract (引く)", r: "tractは「引く」という意味で、attractの語源です。", c: false }, { t: "ad- (〜へ) ＋ test (証明する)", r: "testは「証明する」という意味の語根です。", c: false }], h: "心をどこかへ「ピーンと張る」イメージを持ってみましょう。" },
+            { q: "単語「character（性格、特徴）」の元々の語源はどれですか？", opts: [{ t: "ギリシャ語で「刻まれた印」", r: "元々は硬貨などに「刻まれた印」を指し、そこからその人特有の目印、つまり「性格・特徴」という意味へと変化しました。", c: true }, { t: "ラテン語で「演じる人」", r: "役者という意味合いは後から生まれました。", c: false }, { t: "ゲルマン語で「強い心」", r: "強さや心を直接意味するゲルマン系の言葉ではありません。", c: false }, { t: "フランス語で「美しい顔」", r: "外見の美しさを表す言葉が語源ではありません。", c: false }], h: "ゲームのキャラクターも、それぞれに特有の「印」を持っていますね。" },
+            { q: "単語「client（顧客、依頼人）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "claudere (閉じる) に由来する", r: "claudereは「閉じる」という意味で、closeなどの語源です。", c: false }, { t: "currere (走る) に由来する", r: "currereは「走る」という意味で、currentなどの語源です。", c: false }, { t: "clamare (叫ぶ) に由来する", r: "clamareは「叫ぶ」という意味で、claimなどの語源です。", c: false }, { t: "clinare (傾く) に由来する", r: "古代ローマでパトロン（保護者）の方に「寄りかかって」保護を受ける人を指し、そこから「顧客、依頼人」という意味になりました。", c: true }], h: "decline（傾く）と同じく、誰かに「寄りかかる・傾く」という意味が隠れています。" },
+            { q: "単語「concentrate（集中する）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "con (完全に) ＋ cent (百)", r: "centは「百」ですが、concentrateの語源ではありません。", c: false }, { t: "con (共に) ＋ cern (ふるい分ける)", r: "cernはconcern（関心を持つ）などの語源です。", c: false }, { t: "con (共に) ＋ center (中心)", r: "意識や力を、中心（center）に共（con）に集めることから「集中する」という意味になります。", c: true }, { t: "con (完全に) ＋ cede (行く)", r: "cedeはconcede（譲歩する）などの語源です。", c: false }], h: "真ん中の部分を示す英単語が隠れています。" },
+            { q: "単語「conclusion（結論）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "con (共に) ＋ cludere (含める)", r: "cludeは「含める」を構成しますが、ここでは少し異なります。", c: false }, { t: "con (完全に) ＋ currere (走る)", r: "currereは「走る」で、concur（一致する）の語源です。", c: false }, { t: "con (完全に) ＋ claudere (閉じる)", r: "議論などを「完全に閉じる」ことから「結論」という意味になりました。includeなどと同じ語根が含まれます。", c: true }, { t: "con (共に) ＋ credere (信じる)", r: "credereは「信じる」という意味です。", c: false }], h: "議論を「終わらせる・締める」というアクションをイメージしてください。" },
+            { q: "単語「contrary（反対の）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "con (共に) ＋ tract (引く)", r: "tractは「引く」という意味で、contract（契約）などの語源です。", c: false }, { t: "contra (反対の、〜に対して) ＋ -ary (形容詞化)", r: "ラテン語の「contra（反対に）」に形容詞を作る語尾がついて、「反対の」という意味になりました。", c: true }, { t: "cent (百) ＋ -ary (形容詞化)", r: "centは「百」という意味で、centuryなどの語源です。", c: false }, { t: "cor (心) ＋ -ary (形容詞化)", r: "corは「心」という意味で、coreなどの語源です。", c: false }], h: "「対照的に」を意味する contrast と同じ接頭辞です。" },
+            { q: "単語「decline（断る、衰退する）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "de (離れて) ＋ clare (宣言する)", r: "clareはdeclare（宣言する）の語源です。", c: false }, { t: "de (下に) ＋ clinare (曲げる、傾く)", r: "グラフの線などが下の方へ傾いていく様子から、「衰退する」「（相手の誘いを下に曲げて）断る」という意味になりました。", c: true }, { t: "de (完全に) ＋ claudere (閉じる)", r: "claudereは「閉じる」という意味です。", c: false }, { t: "de (下に) ＋ currere (走る)", r: "currereは「走る」という意味です。", c: false }], h: "グラフの線が「下に向かって曲がっていく」様子がヒントです。" },
+            { q: "単語「defense（防衛）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "de (離れて) ＋ fendere (打つ)", r: "敵を「打って（fendere）」「離す（de）」、つまり打ち払うことから、「防衛」という意味になります。", c: true }, { t: "de (下に) ＋ ferre (運ぶ)", r: "ferreは「運ぶ」という意味で、defer（延期する）などの語源です。", c: false }, { t: "di (二つに) ＋ fateri (話す)", r: "接頭辞も語根も異なります。", c: false }, { t: "de (完全に) ＋ facere (作る)", r: "facereは「作る」という意味で、defeatなどの語源です。", c: false }], h: "offense（攻撃）の逆で、敵を自分から離すように「打つ」イメージです。" },
+            { q: "単語「destruction（破壊）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "de (下に、完全に) ＋ struere (建てる、積む)", r: "建設する（construct）の逆で、積み上げたもの（struere）を下に崩す（de）ことから「破壊」という意味になります。", c: true }, { t: "de (離れて) ＋ strict (結びつける)", r: "strictは「結びつける、引き締める」という意味です。", c: false }, { t: "de (否定) ＋ tract (引く)", r: "tractは「引く」という意味で、detractの語源です。", c: false }, { t: "de (完全に) ＋ stant (立つ)", r: "stantは「立つ」という意味です。", c: false }], h: "construct（建設する）の反対の動きをする言葉が元になっています。" },
+            { q: "単語「directly（直接的に）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "di (完全に/離れて) ＋ regere (まっすぐにする/導く)", r: "脇道にそれずに「完全にまっすぐ導く」ことから、「直接的に」という意味になります。", c: true }, { t: "di (二つに) ＋ rumpere (壊す)", r: "rumpereは「壊す」という意味で、disruptなどの語源です。", c: false }, { t: "de (下に) ＋ rect (正しい)", r: "接頭辞が異なります。", c: false }, { t: "dis (否定) ＋ regere (まっすぐにする)", r: "接頭辞のdisはここでは否定の意味ではありません。", c: false }], h: "方向を「まっすぐ」にする director（監督）と同じ語根です。" },
+            { q: "単語「documents（書類、文書）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "domus (家) ＋ -ment (結果)", r: "domusはdomestic（家庭の）などの語源です。", c: false }, { t: "ducere (導く) ＋ -ment (結果)", r: "ducereは「導く」という意味で、educationなどの語源です。", c: false }, { t: "donare (与える) ＋ -ment (結果)", r: "donareは「与える」という意味で、donateなどの語源です。", c: false }, { t: "docere (教える) ＋ -ment (結果・手段)", r: "昔は「教えるためのもの」という意味合いでしたが、やがて教訓や証拠となる「文書、書類」という意味になりました。", c: true }], h: "昔は人に物事を「教える」ために使われていた記録でした。" },
+            { q: "単語「dressmakers（仕立て屋）」の構成要素として正しいものはどれですか？", opts: [{ t: "dress ＋ make ＋ -er (〜する人)", r: "服（dress）を作る（make）人（er）という分かりやすい構造の合成語です。", c: true }, { t: "dress ＋ mark ＋ -er", r: "服に印をつける人ではありません。", c: false }, { t: "dress ＋ match ＋ -er", r: "服を合わせる人ではありません。", c: false }, { t: "dress ＋ mate ＋ -er", r: "構成要素が異なります。", c: false }], h: "文字通り「ドレスを○○する人」です。" },
+            { q: "単語「election（選挙）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ex (外へ) ＋ lect (読む)", r: "lectは「読む」という意味にもなりますが、ここでは異なります。", c: false }, { t: "en (中に) ＋ legere (法)", r: "legereは「法」という意味もありますが、選挙の語源は異なります。", c: false }, { t: "ex (外へ) ＋ legere (選ぶ、集める)", r: "複数の候補者の中から、外へ（ex）選び出す（legere）ことから「選挙」という意味になります。", c: true }, { t: "extra (外に) ＋ lect (話す)", r: "lectには「話す」という意味もあります（lectureなど）が異なります。", c: false }], h: "select（選ぶ）や collect（集める）と同じ語根を持っています。" },
+            { q: "単語「employees（従業員）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "in (中に) ＋ plicare (折る/巻き込む)", r: "事業の「中に巻き込まれた人」ということから「雇用された人＝従業員」という意味になりました。", c: true }, { t: "ex (外に) ＋ plorare (泣く)", r: "plorareはexploreなどの語源ですが異なります。", c: false }, { t: "em (中に) ＋ pellere (押す)", r: "pellereは「押す」という意味です。", c: false }, { t: "en (中に) ＋ probare (証明する)", r: "probareは「証明する」という意味です。", c: false }], h: "仕事の「中に巻き込まれた人」というニュアンスから来ています。" },
+            { q: "単語「essential（不可欠な）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "esse (存在する) ＋ -tial (形容詞化)", r: "事物の「存在（essence＝本質）」そのものに深く関わるということから、「本質的な、絶対不可欠な」という意味になりました。", c: true }, { t: "ex (外へ) ＋ sens (感じる)", r: "sensは「感じる」という意味で、senseの語源です。", c: false }, { t: "en (中に) ＋ sent (送る)", r: "sentは「送る」という意味です。", c: false }, { t: "esse (食べる) ＋ -tial (形容詞化)", r: "「食べる」という意味の語源ではありません。", c: false }], h: "essence（本質）の語源でもあり、「存在すること」を意味します。" },
+            { q: "単語「fellow（仲間の）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "fehu (財産) ＋ lag (置く)", r: "元々は「財産を（共有して）置く人」を指し、そこからビジネスの「パートナー」、そして「仲間」という意味になりました。", c: true }, { t: "fari (話す) ＋ low (低い)", r: "声が低いという意味ではありません。", c: false }, { t: "fall (落ちる) ＋ low (低い)", r: "低く落ちるという意味ではありません。", c: false }, { t: "fendere (打つ) ＋ lag (置く)", r: "fendereは「打つ」という意味でdefenseの語源です。", c: false }], h: "昔は「お金（財産）を一緒に出し合うパートナー」のことでした。" },
+            { q: "単語「forecast（予報）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "fore (前に) ＋ cast (切る)", r: "castに「切る」という意味はありません。", c: false }, { t: "for (〜のために) ＋ cast (運ぶ)", r: "castは「運ぶ」という意味ではありません。", c: false }, { t: "for (〜のために) ＋ cast (見る)", r: "castは「見る」という意味ではありません。", c: false }, { t: "fore (前に) ＋ cast (投げる)", r: "サイコロを投げるように、考えや視線を前（未来）に投げかけることから、「予報」という意味になります。", c: true }], h: "beforeの「前」と、サイコロのアクションを組み合わせてみてください。" },
+            { q: "単語「fortunately（幸運なことに）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "fors (運) ＋ -ate ＋ -ly", r: "ローマ神話の運命の女神「フォルトゥナ（Fortuna）」にも通じる「運（fors）」が語源で、「運よく」という意味になります。", c: true }, { t: "fortis (強い) ＋ -ate ＋ -ly", r: "fortisは「強い」という意味で、fort（砦）などの語源です。", c: false }, { t: "forma (形) ＋ -ate ＋ -ly", r: "formaは「形」という意味で、formなどの語源です。", c: false }, { t: "foris (外へ) ＋ -ate ＋ -ly", r: "forisは「外へ」という意味で、foreignなどの語源です。", c: false }], h: "fortune（財産・運勢）から派生した副詞です。" },
+            { q: "単語「freeway（高速道路）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "free (無料の、制限のない) ＋ way (道)", r: "信号や交差点などの「制限から解放された（free）」道であることから、アメリカの高速道路を指すようになりました。（※無料という意味合いもあります）", c: true }, { t: "fleet (速い) ＋ way (道)", r: "fleetではありません。", c: false }, { t: "flee (逃げる) ＋ way (道)", r: "逃げるための道という意味ではありません。", c: false }, { t: "fly (飛ぶ) ＋ way (道)", r: "飛ぶように走る道というニュアンスではありません。", c: false }], h: "信号などの「制限がない（解放された）」道という成り立ちです。" },
+            { q: "単語「general（一般的な）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "genu (膝)", r: "genuは「膝」という意味で、genuflect（ひざまずく）の語源です。", c: false }, { t: "gerere (運ぶ)", r: "gerereは「運ぶ」という意味で、gestureなどの語源です。", c: false }, { t: "genus (種、生まれ)", r: "ある「種族（genus）」全体に行き渡っている状態から、「一般的な、全体の」という意味になりました。", c: true }, { t: "gignere (生む)", r: "gignereも関係が深いですが、直接の語源はgenusです。", c: false }], h: "generation（世代）や gene（遺伝子）と同じ、「種や生まれ」に関わる語根です。" },
+            { q: "単語「government（政府）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "gradus (歩み) ＋ -ment", r: "gradusは「歩み」という意味で、gradeの語源です。", c: false }, { t: "grandis (大きい) ＋ -ment", r: "grandisは「大きい」という意味で、grandの語源です。", c: false }, { t: "gubernare (船の舵をとる) ＋ -ment", r: "元々は「船を操縦する」という意味でしたが、それが「国家を操縦する・統治する」へと意味を広げ、政府を表すようになりました。", c: true }, { t: "grex (群れ) ＋ -ment", r: "grexは「群れ」という意味で、gregarious（群生する）などの語源です。", c: false }], h: "国を一つの「船」に見立てて、それを「操縦する」という言葉から来ています。" },
+            { q: "単語「guilty（有罪の）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "gieldan (支払う) ＋ -y", r: "昔の法律で「犯した罪の代償（負債）を支払うべき状態」を意味し、そこから「有罪の」という意味になりました。", c: true }, { t: "guild (組合) ＋ -y", r: "guildは職業組合を意味しますが、直接の語源ではありません。", c: false }, { t: "guide (導く) ＋ -y", r: "guideは「導く」という意味です。", c: false }, { t: "guile (悪知恵) ＋ -y", r: "guileは「悪知恵」という意味ですが、語源は異なります。", c: false }], h: "犯した罪の代償を「支払う」べき状態にあることを表します。" },
+            { q: "単語「humankind（人類）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "human (人間) ＋ kind (親切な)", r: "kindはここでは「親切な」という形容詞ではありません。", c: false }, { t: "human (人間) ＋ kind (種類、種族)", r: "人間の「種類・種族全体」を指す合成語で、「人類」という意味になります。", c: true }, { t: "humus (土) ＋ mind (心)", r: "humus（土）はhumanの語源ですが、構成要素が異なります。", c: false }, { t: "human (人間) ＋ kin (親類) ＋ -ed", r: "kin（親類）も関連しますが、直接はkind（種類）が結合したものです。", c: false }], h: "人間の「種類（グループ）」全体を指す言葉です。" },
+            { q: "単語「inconvenient（不便な）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "in (否定) ＋ con (共に) ＋ venire (来る)", r: "予定や都合が「一緒にやって来ない（合わない）」ということから、「不便な、都合が悪い」という意味になりました。", c: true }, { t: "in (中に) ＋ con (共に) ＋ videre (見る)", r: "videreは「見る」という意味です。", c: false }, { t: "in (否定) ＋ con (共に) ＋ vincere (勝つ)", r: "vincereは「勝つ」という意味です。", c: false }, { t: "in (上に) ＋ con (共に) ＋ vocare (呼ぶ)", r: "vocareは「呼ぶ」という意味です。", c: false }], h: "都合がうまく「一緒にやって来ない」というイメージです。" },
+            { q: "単語「inevitable（避けられない）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "in (否定) ＋ e (外へ) ＋ vitare (避ける) ＋ -able (できる)", r: "外（e）に逃げて避ける（vitare）ことができない（in）、ということから「避けられない、必然の」という意味になります。", c: true }, { t: "in (中に) ＋ e (外へ) ＋ videre (見る) ＋ -able (できる)", r: "videreは「見る」という意味で、evidentなどの語源です。", c: false }, { t: "in (否定) ＋ e (外へ) ＋ venire (来る) ＋ -able (できる)", r: "venireは「来る」という意味で、eventなどの語源です。", c: false }, { t: "in (中に) ＋ e (外へ) ＋ vocare (呼ぶ) ＋ -able (できる)", r: "vocareは「呼ぶ」という意味で、vocalなどの語源です。", c: false }], h: "「外」へ「逃げる」ことが「できない」という構造です。" },
+            { q: "単語「intending（意図している）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "in (中に) ＋ tenere (保つ)", r: "tenereは「保つ」という意味です。", c: false }, { t: "in (否定) ＋ tendere (伸ばす)", r: "この場合の in- は否定ではなく方向を表します。", c: false }, { t: "in (〜の方へ) ＋ tendere (伸ばす)", r: "心をある特定の方向へ伸ばす、向けることから「意図する」という意味になります。", c: true }, { t: "in (中に) ＋ tract (引く)", r: "tractは「引く」という意味です。", c: false }], h: "心の向かう先をイメージしてください。" },
+            { q: "単語「lately（最近）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "latus (広い) ＋ -ly (副詞化)", r: "latusは「広い」という意味で、latitudeなどの語源です。", c: false }, { t: "latere (隠れる) ＋ -ly (副詞化)", r: "latereは「隠れる」という意味で、latentなどの語源です。", c: false }, { t: "late (遅い、最近の) ＋ -ly (副詞化)", r: "形容詞late（遅い、最近の）に副詞を作る語尾-lyがついて、「最近、近頃」という意味になりました。", c: true }, { t: "latus (運ばれた) ＋ -ly (副詞化)", r: "latusはtranslateなどの語源です。", c: false }], h: "late（遅い）に副詞のしっぽがついています。" },
+            { q: "単語「merged（合併した）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "merx (商品)", r: "merxは「商品」という意味で、merchant（商人）などの語源です。", c: false }, { t: "mergere (水に沈める、浸す)", r: "別々のものが水に沈んで「溶け合う、一体化する」というイメージから、「合併する」という意味になりました。", c: true }, { t: "metiri (測る)", r: "metiriは「測る」という意味で、measureなどの語源です。", c: false }, { t: "mirari (驚く)", r: "mirariは「驚く」という意味で、miracleなどの語源です。", c: false }], h: "submerge（水に沈める）と同じ語根で、水の中で「溶け合う」イメージです。" },
+            { q: "単語「neighborhood（近所）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "night (夜) ＋ boor (農民)", r: "夜という意味ではありません。", c: false }, { t: "nether (下の) ＋ boor (農民)", r: "下の方という意味ではありません。", c: false }, { t: "nigh (近い) ＋ boor (農民/住人) ＋ -hood (状態)", r: "元々は「近く（nigh）に住む農民（boor）」を指し、そこから近隣の住民やその集まりである「近所」を意味するようになりました。", c: true }, { t: "nest (巣) ＋ boor (農民)", r: "巣という意味ではありません。", c: false }], h: "「近く（nigh）」にいる「住人（boor）」という組み合わせです。" },
+            { q: "単語「nuclear（核の）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "novus (新しい) に由来する", r: "novusは「新しい」という意味で、novelなどの語源です。", c: false }, { t: "nucleus (木の実の種、中心) に由来する", r: "木の実の中にある硬い「種子」や「中心」を意味するラテン語から、細胞の「核」や原子力の「核」を意味するようになりました。", c: true }, { t: "nuntius (使者) に由来する", r: "nuntiusは「使者」という意味で、announceなどの語源です。", c: false }, { t: "nullus (無い) に由来する", r: "nullusは「無い」という意味で、nullなどの語源です。", c: false }], h: "果物の「中心」にある硬い種子を指す言葉が語源です。" },
+            { q: "単語「occur（起こる）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ob (〜に向かって) ＋ curare (世話をする)", r: "curareは「世話をする」という意味で、cureの語源です。", c: false }, { t: "ob (〜に向かって) ＋ currere (走る)", r: "出来事が自分の方に向かって走ってくることから「起こる」、考えが頭に向かって走ってくることから「思い浮かぶ」という意味になります。", c: true }, { t: "out (外へ) ＋ currere (走る)", r: "接頭辞はoutではなくobです。", c: false }, { t: "ob (〜に向かって) ＋ claudere (閉じる)", r: "claudereは「閉じる」という意味です。", c: false }], h: "current（現在の・流れ）と同じく、「走る・流れる」という語根を持っています。" },
+            { q: "単語「offer（提供する、申し出る）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ob (〜に向かって) ＋ ferre (運ぶ)", r: "相手の目の前へ（ob）運んで差し出す（ferre）ことから「提供する、申し出る」という意味になります。", c: true }, { t: "out (外へ) ＋ ferre (運ぶ)", r: "接頭辞はoutではなくobです。", c: false }, { t: "ob (〜に向かって) ＋ fateri (話す)", r: "fateriは「話す、告白する」という意味です。", c: false }, { t: "out (外へ) ＋ fateri (話す)", r: "構成要素がどちらも異なります。", c: false }], h: "prefer（好む）などにも使われる「運ぶ」という意味の語根が隠れています。" },
+            { q: "単語「otherwise（さもなければ）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "other (他の) ＋ wise (賢い)", r: "wiseには「賢い」という意味もありますが、ここでは異なります。", c: false }, { t: "other (他の) ＋ wise (方法、やり方)", r: "wiseには「方法、方向（way）」という意味があり、「他のやり方では、さもなければ」という意味になります。", c: true }, { t: "out (外) ＋ wise (賢い)", r: "outではありません。", c: false }, { t: "over (超えて) ＋ wise (方法)", r: "overではありません。", c: false }], h: "時計回りを表す clockwise の wise と同じく、「方法・方向」を意味します。" },
+            { q: "単語「ought（〜すべきである）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "out (外) の派生語", r: "outから派生した言葉ではありません。", c: false }, { t: "own (所有する) の過去形", r: "ownの過去形はownedです。", c: false }, { t: "oath (誓い) の派生語", r: "oathから派生した言葉ではありません。", c: false }, { t: "owe (借りている、義務がある) の過去形", r: "元々はowe（〜の義務を負っている）の過去形・過去分詞形であり、そこから現在でも「〜すべきである」という義務を表すようになりました。", c: true }], h: "「借金がある、恩義がある」を意味する owe と関係が深いです。" },
+            { q: "単語「patient（忍耐強い、患者）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "pax (平和) ＋ -ent (〜する人・状態)", r: "paxは「平和」という意味で、peaceの語源です。", c: false }, { t: "pars (部分) ＋ -ent (〜する人・状態)", r: "parsは「部分」という意味で、partの語源です。", c: false }, { t: "pati (苦しむ、耐える) ＋ -ent (〜する人・状態)", r: "苦痛に耐えている状態から「忍耐強い」、病気の苦痛に耐える人から「患者」という意味になりました。", c: true }, { t: "passus (歩み) ＋ -ent (〜する人・状態)", r: "passusは「歩み」という意味で、paceなどの語源です。", c: false }], h: "passion（情熱・受難）と同じ語源で、「耐え忍ぶこと」が元の意味です。" },
+            { q: "単語「position（立場、位置）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "posse (できる) ＋ -tion (名詞化)", r: "posseは「できる」という意味で、possibleの語源です。", c: false }, { t: "ponere (置く) ＋ -tion (名詞化)", r: "人や物が「置かれた」場所ということから、「位置、立場」という意味になります。", c: true }, { t: "portare (運ぶ) ＋ -tion (名詞化)", r: "portareは「運ぶ」という意味で、porterなどの語源です。", c: false }, { t: "pellere (押す) ＋ -tion (名詞化)", r: "pellereは「押す」という意味で、propelなどの語源です。", c: false }], h: "post（配置する）や compose（構成する）と同じ語根を持っています。" },
+            { q: "単語「postponed（延期された）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "post (後に) ＋ portare (運ぶ)", r: "portareは「運ぶ」という意味です。", c: false }, { t: "pro (前に) ＋ ponere (置く)", r: "proは「前に」という意味で、proposeの語源です。", c: false }, { t: "pre (前に) ＋ portare (運ぶ)", r: "意味も接頭辞も異なります。", c: false }, { t: "post (後に) ＋ ponere (置く)", r: "予定を時間の「後（post）」の方に「置く（ponere）」ことから、「延期する」という意味になります。", c: true }], h: "「post-」という接頭辞は「後」を意味します。" },
+            { q: "単語「presidential（大統領の）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "pre (前に) ＋ sentire (感じる) ＋ 派生語尾", r: "sentireは「感じる」という意味で、presentimentなどの語源です。", c: false }, { t: "pro (代わりに) ＋ sedere (座る) ＋ 派生語尾", r: "接頭辞はproではなくpreです。", c: false }, { t: "pre (前に) ＋ sedere (座る) ＋ 派生語尾", r: "集会などで皆の「前（pre）」に「座って（sedere）」指揮をとる人から、「大統領・社長」という意味になります。", c: true }, { t: "per (完全に) ＋ sedere (座る) ＋ 派生語尾", r: "接頭辞はperではありません。", c: false }], h: "みんなの「前」に「座る」リーダーというイメージです。" },
+            { q: "単語「prevented（妨げた）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "pre (前に) ＋ venire (来る)", r: "何かが起きるより「前（pre）」に「来て（venire）」立ちふさがることから、「妨げる、防ぐ」という意味になります。", c: true }, { t: "pre (前に) ＋ videre (見る)", r: "videreは「見る」という意味です。", c: false }, { t: "pro (前に) ＋ venire (来る)", r: "接頭辞はproではなくpreです。", c: false }, { t: "pre (前に) ＋ vincere (勝つ)", r: "vincereは「勝つ」という意味で、victoryの語源です。", c: false }], h: "何かが起きるより「前に」立ちふさがるイメージです。" },
+            { q: "単語「pride（誇り）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "prime (第一の) の派生語", r: "primeから派生した言葉ではありません。", c: false }, { t: "price (価格) の派生語", r: "priceから派生した言葉ではありません。", c: false }, { t: "proud (誇りに思う) の名詞形", r: "形容詞proud（誇りに思う）の名詞形として生まれ、「誇り、自尊心」という意味になります。", c: true }, { t: "prius (前の) の派生語", r: "priusから派生した言葉ではありません。", c: false }], h: "「誇りに思う（I am ___ of you）」という有名な形容詞の名詞形です。" },
+            { q: "単語「professor（教授）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "pro (前で) ＋ ferre (運ぶ)", r: "ferreは「運ぶ」という意味です。", c: false }, { t: "pro (前で、公に) ＋ fateri (告白する、宣言する)", r: "人前で公に（pro）自分の専門知識を宣言する（fateri）人ということから、「教授」という意味になりました。", c: true }, { t: "pre (前に) ＋ fateri (告白する)", r: "接頭辞はpreではなくproです。", c: false }, { t: "pro (前で) ＋ facere (作る)", r: "facereは「作る」という意味です。", c: false }], h: "みんなの前で知識を「公言・宣言する」人です。" },
+            { q: "単語「realize（気づく、実現する）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "re (再び) ＋ al (〜へ) ＋ -ize (〜にする)", r: "構成要素が異なります。", c: false }, { t: "re (再び) ＋ alien (別の) ＋ -ize", r: "alien（エイリアン）が語源ではありません。", c: false }, { t: "real (現実の) ＋ -ize (〜にする)", r: "頭の中にあったことを「現実のものにする＝実現する」、または状況が「現実だと分かる＝気づく」という意味になります。", c: true }, { t: "ratio (理性) ＋ al ＋ -ize", r: "ratio（理性）から派生したrationalize（合理化する）とは異なります。", c: false }], h: "頭の中にあったことを「リアル（現実）」にする、という意味合いです。" },
+            { q: "単語「regards（よろしくという挨拶、見なす）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "re (後ろへ) ＋ gradus (歩み)", r: "gradusは「歩み」という意味で、retrogradeなどの語源です。", c: false }, { t: "re (再び/強調) ＋ guarder (見る、注意を払う)", r: "相手を「じっと見る、注意を払う」ことから、「見なす」「（相手を尊重する）挨拶」という意味になりました。", c: true }, { t: "re (再び) ＋ garrire (しゃべる)", r: "garrireは「しゃべる」という意味です。", c: false }, { t: "re (反対に) ＋ gerere (運ぶ)", r: "gerereは「運ぶ」という意味です。", c: false }], h: "ボディガード（bodyguard）の guard と同じく「見る、見守る」という意味が含まれます。" },
+            { q: "単語「regrettable（残念な）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "re (再び) ＋ gradus (歩み) ＋ -able", r: "gradusは「歩み」という意味です。", c: false }, { t: "re (後ろへ) ＋ gratus (感謝する) ＋ -able", r: "gratusは「感謝する」という意味で、gratitudeなどの語源です。", c: false }, { t: "re (再び/強調) ＋ gretan (泣く、嘆く) ＋ -able", r: "「何度も嘆き悲しむ」ことから、「後悔する、残念な」という意味になりました。", c: true }, { t: "re (強調) ＋ grandis (大きい) ＋ -able", r: "grandisは「大きい」という意味です。", c: false }], h: "過去の失敗を思い出して「泣く、嘆く」というイメージです。" },
+            { q: "単語「remains（残り物、遺跡）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "re (再び) ＋ mandare (命じる)", r: "mandareは「命じる」という意味で、commandなどの語源です。", c: false }, { t: "re (再び) ＋ manus (手)", r: "manusは「手」という意味で、manualなどの語源です。", c: false }, { t: "re (後ろへ) ＋ movere (動かす)", r: "movereは「動かす」という意味で、removeの語源です。", c: false }, { t: "re (後ろに、残って) ＋ manere (とどまる)", r: "他のものが去った後に「後ろにとどまる」ことから、「残る」「残り物、遺跡」という意味になりました。", c: true }], h: "mansion（マンション・大邸宅）と同じ「とどまる」という語根が含まれています。" },
+            { q: "単語「selection（選択）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "sub (下に) ＋ legere (選ぶ)", r: "接頭辞はsubではありません。", c: false }, { t: "se (離れて) ＋ locare (置く)", r: "locareは「置く」という意味です。", c: false }, { t: "super (上に) ＋ legere (選ぶ)", r: "接頭辞はsuperではありません。", c: false }, { t: "se (離れて) ＋ legere (選ぶ)", r: "たくさんある中から「選んで（legere）」「別々に分ける（se）」ことから、「選択」という意味になります。", c: true }], h: "election や collect と同じ「選ぶ、集める」という語根を持っています。" },
+            { q: "単語「separate（分ける）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "se (離れて) ＋ parare (準備する、手配する)", r: "別々に離して（se）手配する・整える（parare）ことから、「分ける、別々の」という意味になります。", c: true }, { t: "sub (下に) ＋ parare (準備する)", r: "接頭辞はsubではありません。", c: false }, { t: "se (離れて) ＋ pars (部分)", r: "parsは「部分」ですが、語根は異なります。", c: false }, { t: "super (上に) ＋ pars (部分)", r: "接頭辞も語根も異なります。", c: false }], h: "「se-」という接頭辞には「離れて」という意味があります。" },
+            { q: "単語「source（源）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "solus (ただ一つの)", r: "solusは「ただ一つの」という意味で、soleなどの語源です。", c: false }, { t: "sorbere (吸い込む)", r: "sorbereは「吸い込む」という意味で、absorbなどの語源です。", c: false }, { t: "surgere (湧き上がる)", r: "泉の水などが下から「湧き上がる（surge）」場所ということから、「源」という意味になりました。", c: true }, { t: "sors (運命)", r: "sorsは「運命」という意味で、sortなどの語源です。", c: false }], h: "水が下から「湧き上がる」様子をイメージしてください。" },
+            { q: "単語「survived（生き残った）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "sub (下に) ＋ vivere (生きる)", r: "subは「下に」という意味です。", c: false }, { t: "sur (確かな) ＋ videre (見る)", r: "sure（確かな）は語源が異なります。", c: false }, { t: "super (上に) ＋ videre (見る)", r: "videreは「見る」という意味です。", c: false }, { t: "super (上に、越えて) ＋ vivere (生きる)", r: "困難や他の人の死を「乗り越えて（super）」「生きる（vivere）」ことから、「生き残る」という意味になります。", c: true }], h: "困難を「越えて」という意味の接頭辞が使われています。" },
+            { q: "単語「talent（才能）」の元々の語源はどれですか？", opts: [{ t: "ラテン語の「話す力」", r: "話す力に限定された意味ではありません。", c: false }, { t: "フランス語の「美しい声」", r: "音楽用語に限定された意味ではありません。", c: false }, { t: "ギリシャ語の「重さの単位、お金（タラントン）」", r: "新約聖書の「タラントのたとえ話」で神から与えられたお金を能力の比喩として用いたことから、「才能」という意味になりました。", c: true }, { t: "ゲルマン語の「強い体」", r: "身体的特徴を示す言葉ではありません。", c: false }], h: "元々は聖書に登場する「お金の単位」でした。" },
+            { q: "単語「technical（技術的な）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "ギリシャ語 tekhnē (技術、芸術) ＋ -al", r: "ギリシャ語で「技術や職人技」を意味する言葉が語源で、そこから「技術的な」という意味になりました。", c: true }, { t: "ラテン語 tangere (触れる) ＋ -al", r: "tangereは「触れる」という意味で、tactileなどの語源です。", c: false }, { t: "ギリシャ語 telos (目的) ＋ -al", r: "telosは「目的」という意味で、teleologyなどの語源です。", c: false }, { t: "ラテン語 texere (織る) ＋ -al", r: "texereは「織る」という意味で、textileなどの語源です。", c: false }], h: "technology（科学技術）と同じギリシャ語が由来です。" },
+            { q: "単語「therefore（それゆえに）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "there (そこに) ＋ for (〜のために)", r: "forではなくforeです。", c: false }, { t: "three (3) ＋ fore (前)", r: "数字の3ではありません。", c: false }, { t: "the (その) ＋ re (再び) ＋ fore (前)", r: "構成要素が異なります。", c: false }, { t: "there (そこに、それ) ＋ fore (向かって、前へ)", r: "「それ（先に述べたこと）に向かって」ということから、「それゆえに、従って」という結論を導く言葉になりました。", c: true }], h: "before（前）の「fore」が含まれています。" },
+            { q: "単語「totally（完全に）」の語源（構成要素）の意味として正しいものはどれですか？", opts: [{ t: "tangere (触れる) ＋ -ally", r: "tangereは「触れる」という意味です。", c: false }, { t: "ラテン語 totus (すべての、全体) ＋ -ally", r: "ラテン語の「すべて」を意味するtotusから派生し、「完全に、まったく」という意味になりました。", c: true }, { t: "tornus (回る) ＋ -ally", r: "tornusはturn（回る）の語源です。", c: false }, { t: "tollere (持ち上げる) ＋ -ally", r: "tollereは「持ち上げる」という意味で、tolerateなどの語源です。", c: false }], h: "total（合計）の仲間です。" },
+            { q: "単語「trust（信頼する）」の元々の語源はどれですか？", opts: [{ t: "ラテン語 trudere (押す)", r: "trudereは「押す」という意味で、intrudeなどの語源です。", c: false }, { t: "ラテン語 trux (荒々しい)", r: "truxは「荒々しい」という意味で、truculentなどの語源です。", c: false }, { t: "古ノルド語 traust (強い、安全な)", r: "強くて安全な状態を表す言葉から、頼りになるものを「信頼する」という意味になりました。true（真実）とも関係があります。", c: true }, { t: "ラテン語 truncus (幹)", r: "truncusは「幹」という意味で、trunkなどの語源です。", c: false }], h: "「強くて安全なもの」を頼りにするイメージです。" }
+        ];
+
+        // シャッフル機能（選択肢用）
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 状態管理
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+
+        // DOM要素
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const questionNumberBadge = document.getElementById('question-number-badge');
+        const questionText = document.getElementById('question-text');
+        const hintText = document.getElementById('hint-text');
+        const optionsContainer = document.getElementById('options-container');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        
+        const explanationModal = document.getElementById('explanation-modal');
+        const judgmentText = document.getElementById('judgment-text');
+        const yourAnswer = document.getElementById('your-answer');
+        const yourRationale = document.getElementById('your-rationale');
+        const correctAnswerContainer = document.getElementById('correct-answer-container');
+        const correctAnswer = document.getElementById('correct-answer');
+        const correctRationale = document.getElementById('correct-rationale');
+        const nextBtn = document.getElementById('next-btn');
+
+        // クイズ開始
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('flex');
+            renderQuestion();
+        }
+
+        // 問題の描画
+        function renderQuestion() {
+            isAnswered = false;
+            const qData = quizData[currentQuestionIndex];
+            
+            // ヘッダー＆プログレス更新
+            progressText.innerText = `${currentQuestionIndex + 1} / ${quizData.length}`;
+            progressBar.style.width = `${((currentQuestionIndex) / quizData.length) * 100}%`;
+            
+            questionNumberBadge.innerText = `Question ${currentQuestionIndex + 1}`;
+            questionText.innerText = qData.q;
+            hintText.innerHTML = `<span class="mr-2">💡</span><span>${qData.h}</span>`;
+            
+            // 選択肢の生成
+            optionsContainer.innerHTML = '';
+            
+            // 選択肢をシャッフル（オブジェクトの参照を保持するためコピーしてシャッフル）
+            const shuffledOptions = shuffle([...qData.opts]);
+
+            shuffledOptions.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn w-full text-left bg-white border-2 border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700 font-medium p-4 rounded-xl shadow-sm";
+                btn.innerText = opt.t;
+                btn.onclick = () => selectOption(opt, btn, shuffledOptions);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // 選択肢を選んだ時の処理
+        function selectOption(selectedOpt, btnElement, allOpts) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const isCorrect = selectedOpt.c;
+            if (isCorrect) score++;
+
+            // ボタンのスタイル変更
+            const allBtns = optionsContainer.children;
+            for(let i=0; i<allBtns.length; i++) {
+                allBtns[i].disabled = true;
+                if(allOpts[i].c) {
+                    allBtns[i].classList.remove('border-slate-200', 'hover:border-blue-400', 'hover:bg-blue-50', 'text-slate-700');
+                    allBtns[i].classList.add('border-green-500', 'bg-green-50', 'text-green-800');
+                } else if (allBtns[i] === btnElement && !isCorrect) {
+                    allBtns[i].classList.remove('border-slate-200', 'hover:border-blue-400', 'hover:bg-blue-50', 'text-slate-700');
+                    allBtns[i].classList.add('border-red-500', 'bg-red-50', 'text-red-800');
+                } else {
+                    allBtns[i].classList.add('opacity-50');
+                }
+            }
+
+            // 少し待ってからポップアップ表示
+            setTimeout(() => {
+                showExplanation(selectedOpt, allOpts, isCorrect);
+            }, 300);
+        }
+
+        // 解説モーダルの表示
+        function showExplanation(selectedOpt, allOpts, isCorrect) {
+            const correctOpt = allOpts.find(o => o.c);
+
+            if (isCorrect) {
+                judgmentText.innerText = "⭕ 正解！";
+                judgmentText.className = "text-3xl font-black tracking-wider text-green-600";
+                correctAnswerContainer.classList.add('hidden'); // 正解時は正解表示エリアを隠す
+                
+                yourAnswer.innerText = selectedOpt.t;
+                yourAnswer.className = "text-slate-800 font-bold p-3 bg-green-50 rounded-lg border border-green-200";
+                yourRationale.innerText = selectedOpt.r;
+                yourRationale.className = "text-sm text-green-700 mt-2 ml-1 font-medium";
+
+            } else {
+                judgmentText.innerText = "❌ 残念！";
+                judgmentText.className = "text-3xl font-black tracking-wider text-red-600";
+                correctAnswerContainer.classList.remove('hidden'); // 不正解時は正解表示エリアを出す
+                
+                yourAnswer.innerText = selectedOpt.t;
+                yourAnswer.className = "text-slate-700 font-medium p-3 bg-white rounded-lg border border-red-200";
+                yourRationale.innerText = selectedOpt.r;
+                yourRationale.className = "text-sm text-slate-500 mt-2 ml-1";
+
+                correctAnswer.innerText = correctOpt.t;
+                correctRationale.innerText = correctOpt.r;
+            }
+
+            // 最終問題ならボタンのテキスト変更
+            if (currentQuestionIndex === quizData.length - 1) {
+                nextBtn.innerText = "結果を見る";
+                nextBtn.classList.remove('bg-slate-800', 'hover:bg-slate-900');
+                nextBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+            } else {
+                nextBtn.innerText = "次の問題へ";
+                nextBtn.classList.add('bg-slate-800', 'hover:bg-slate-900');
+                nextBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            }
+
+            explanationModal.classList.remove('hidden');
+        }
+
+        // 次の問題へ
+        function nextQuestion() {
+            explanationModal.classList.add('hidden');
+            currentQuestionIndex++;
+
+            if (currentQuestionIndex < quizData.length) {
+                renderQuestion();
+                window.scrollTo(0,0);
+            } else {
+                showResult();
+            }
+        }
+
+        // 結果画面の表示
+        function showResult() {
+            quizScreen.classList.add('hidden');
+            quizScreen.classList.remove('flex');
+            resultScreen.classList.remove('hidden');
+
+            progressBar.style.width = '100%';
+            progressText.innerText = `完了`;
+
+            document.getElementById('final-score').innerText = score;
+            
+            const msgEl = document.getElementById('result-message');
+            const percentage = score / quizData.length;
+            
+            if (percentage === 1) {
+                msgEl.innerText = "完璧です！あなたは語源マスターです！🎉";
+            } else if (percentage >= 0.8) {
+                msgEl.innerText = "素晴らしい成績です！かなり語源の力がついています✨";
+            } else if (percentage >= 0.5) {
+                msgEl.innerText = "よく頑張りました！間違えた問題の解説を復習してみましょう👍";
+            } else {
+                msgEl.innerText = "伸びしろたっぷりです！何度も挑戦して感覚を掴みましょう💪";
+            }
+        }
+    </script>
+</body>
+</html>
